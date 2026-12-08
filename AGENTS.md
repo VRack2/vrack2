@@ -38,7 +38,7 @@ node ./run/index
 - `services/<id>.json` — the device graph (structure): devices, options, connections.
 - `services/<id>.meta.json` — `{ name, group, autoStart, autoReload, description }`.
 
-ServiceManager scans `servicesDirs` from `vrack2.conf.json` — services also live inside vendor device dirs (e.g. `./devices/zlab-weather/services`); `generate: true` enables service-file generation there. Editing a service graph of a running service with `autoReload: true` hot-reloads it.
+ServiceManager scans `servicesDirs` from `vrack2.conf.json` — services can also live inside vendor device dirs (e.g. `./devices/<vendor>/services`). `generate: true` for a dir watches its `.js` service sources and regenerates `<id>.json` from them on change. `autoReload` (global option + per-service meta flag) restarts a crashed service; an explicit stop clears it. Editing a service file does NOT reload a running service.
 
 ## Platform command surface
 
