@@ -1,6 +1,6 @@
 {
   "name": "vrack2",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Base devices for vrack2",
   "author": "Boris Bobylev",
   "license": "Apache-2.0",
@@ -15,5 +15,8 @@
   "dependencies": {
     "@types/ws": "^8.5.5",
     "ws": "^8.13.0"
+  },
+  "scripts": {
+    "test": "cd ../.. && for f in devices/vrack2/tests/*.js; do node ./run/run-test.js \"$f\" || exit 1; done"
   }
 }

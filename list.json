@@ -13,5 +13,6 @@
     "InterService": "devices/InterService",
     "DeviceInfo": "devices/DeviceInfo",
     "DeviceWorker": "devices/DeviceWorker",
-    "Journal": "devices/Journal"
+    "Journal": "devices/Journal",
+    "AiVerify": "devices/AiVerify"
 }
