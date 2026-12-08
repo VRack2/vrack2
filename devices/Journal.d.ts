@@ -11,6 +11,7 @@ type RawRow = {
     device: string;
     port: string | null;
     value: any;
+    trace?: any;
 };
 type LogEntry = {
     t: number;
@@ -20,6 +21,7 @@ type LogEntry = {
     device: string;
     port?: string;
     value: any;
+    trace?: any;
 };
 /**
  * Journal — the unified VRack2-level journal of every service: device channel
@@ -78,8 +80,9 @@ export default class Journal extends Device {
     protected svcWhere(service: string): NonNullable<ScanOptions['where']>;
     protected truncValue(value: any): any;
     protected sameValue(a: any, b: any): boolean;
+    protected rowToEntry(r: RawRow): LogEntry;
     protected compress(rows: RawRow[]): LogEntry[];
-    protected collectRaw(service: string, since: number | string, until: number | string, device?: string, type?: string): RawRow[];
+    protected collectRaw(service: string, since: number | string, until: number | string, device?: string, types?: string[]): RawRow[];
     protected totalRows(service: string): number;
     onStart(): void;
     apiServiceLog(data: {
@@ -87,8 +90,10 @@ export default class Journal extends Device {
         limit?: number;
         device?: string;
         type?: string;
+        types?: string[];
         since?: any;
         until?: any;
+        raw?: boolean;
     }, gData: IGuardMessage): Promise<{
         entries: LogEntry[];
         total: number;

@@ -35,6 +35,7 @@ type RawRow = {
     device: string
     port: string | null
     value: any
+    trace?: any
 }
 
 type LogEntry = {
@@ -45,6 +46,7 @@ type LogEntry = {
     device: string
     port?: string
     value: any
+    trace?: any
 }
 
 /**
@@ -136,6 +138,15 @@ export default class Journal extends Device {
             dims: ['svc', 'device', 'metric'],
             cluster: ['svc', 'device', 'metric'],
         }))
+
+        // Share the store as a container resource (see ai-doc-en/03-device.md
+        // §Container resources, same raw-key convention as vrack2-backup's
+        // 'BackupDB.store'): consumers (e.g. AiVerify's service_verify) create
+        // their own tables on this single Store instance instead of opening the
+        // directory twice. Ownership of flush/closeAll stays here; stopAll stops
+        // devices in reverse start order, so every consumer flushes its own
+        // tables in onStop() before this device closes the store.
+        this.publish('Journal.store', this.DB)
 
         // The master's own container events join the unified journal under
         // svc = container id (`vrack2`) — same channels Service.bindJournal
@@ -273,6 +284,10 @@ export default class Journal extends Device {
         try { return JSON.stringify(a) === JSON.stringify(b) } catch { return false }
     }
 
+    protected rowToEntry(r: RawRow): LogEntry {
+        return { t: r.ts, l: r.ts, n: 1, type: r.type, device: r.device, port: r.port === null ? undefined : r.port, value: this.truncValue(r.value), trace: this.truncValue(r.trace) }
+    }
+
     protected compress(rows: RawRow[]): LogEntry[] {
         const mergeWindowMs = (Number(this.options.mergeWindow) || 0) * 1000
         const out: LogEntry[] = []
@@ -287,13 +302,13 @@ export default class Journal extends Device {
                 last.l = r.ts
                 last.n++
             } else {
-                out.push({ t: r.ts, l: r.ts, n: 1, type: r.type, device: r.device, port: r.port === null ? undefined : r.port, value: this.truncValue(r.value) })
+                out.push(this.rowToEntry(r))
             }
         }
         return out
     }
 
-    protected collectRaw(service: string, since: number | string, until: number | string, device?: string, type?: string): RawRow[] {
+    protected collectRaw(service: string, since: number | string, until: number | string, device?: string, types?: string[]): RawRow[] {
         const raw: RawRow[] = []
         const eventWhere: NonNullable<ScanOptions['where']> = this.svcWhere(service)
         const portWhere: NonNullable<ScanOptions['where']> = this.svcWhere(service)
@@ -301,15 +316,17 @@ export default class Journal extends Device {
             eventWhere.push({ field: 'device', op: 'eq', value: device })
             portWhere.push({ field: 'device', op: 'eq', value: device })
         }
-        if (this.eventTable && type !== 'port') {
-            if (type) eventWhere.push({ field: 'event', op: 'eq', value: type })
-            for (const r of this.eventTable.scan({ start: since, end: until, where: eventWhere, select: ['ts', 'event', 'device', 'data'] }) as Row[]) {
-                raw.push({ ts: Number(r.ts), type: String(r.event), device: String(r.device), port: null, value: r.data })
+        // types — set of entry types (empty = no filter); 'port' selects the portTable,
+        // the rest filter the eventTable by `event in [...]`; both sources merge into one stream
+        const wanted = [...new Set((types ?? []).map(String).filter(Boolean))]
+        const eventTypes = wanted.filter(t => t !== 'port')
+        if (this.eventTable && (wanted.length === 0 || eventTypes.length > 0)) {
+            if (eventTypes.length > 0) eventWhere.push({ field: 'event', op: 'in', value: eventTypes })
+            for (const r of this.eventTable.scan({ start: since, end: until, where: eventWhere, select: ['ts', 'event', 'device', 'data', 'trace'] }) as Row[]) {
+                raw.push({ ts: Number(r.ts), type: String(r.event), device: String(r.device), port: null, value: r.data, trace: r.trace })
             }
         }
-        if (this.portTable && type !== undefined && type !== '' && type !== 'port') {
-            // type is an event type — portTable has no matching rows
-        } else if (this.portTable) {
+        if (this.portTable && (wanted.length === 0 || wanted.includes('port'))) {
             for (const r of this.portTable.scan({ start: since, end: until, where: portWhere, select: ['ts', 'device', 'port', 'data'] }) as Row[]) {
                 raw.push({ ts: Number(r.ts), type: 'port', device: String(r.device), port: (r.port === null || r.port === undefined) ? null : String(r.port), value: r.data })
             }
@@ -328,7 +345,7 @@ export default class Journal extends Device {
         this.ports.output['register.command'].push({
             command: 'serviceLog',
             short: 'Service journal read',
-            description: 'Read the unified VRack2 journal of a service: device events + outgoing port pushes. Works whether or not the service is running (the journal lives at the platform level). Consecutive identical values are compacted into one record (t/l/n).',
+            description: 'Read the unified VRack2 journal of a service: device events + outgoing port pushes. Works whether or not the service is running (the journal lives at the platform level). Consecutive identical values are compacted into one record (t/l/n); the record keeps the trace of its first occurrence. raw=true returns every stored row unfolded (no compaction, one record per row, own trace). types=[...] filters a set of entry types (with type[] union) — the server returns one merged chronological stream, no per-type client-side merging is needed.',
             level: 3,
             owner: this.type,
             icon: 'log-list',
@@ -337,9 +354,11 @@ export default class Journal extends Device {
                 service: Rule.string().maxLength(120).required().example('test-service').description('Service id'),
                 limit: Rule.number().integer().min(1).max(100000).default(20).description('Max entries to return (latest)'),
                 device: Rule.string().maxLength(120).default('').example('').description('Filter by device id (empty - no filter)'),
-                type: Rule.string().maxLength(20).default('').example('port').description('Filter by entry type: port|notify|alert|event|terminal|error|terminate (empty - no filter)'),
+                type: Rule.string().maxLength(20).default('').example('port').description('Filter by one entry type: port|notify|alert|event|terminal|error|terminate (empty - no filter; see also types[] for a set)'),
+                types: Rule.array().content(Rule.string().maxLength(20)).default([]).example(['port', 'error']).description('Filter by a set of entry types (union with type; one merged chronological stream): port|notify|alert|event|terminal|error|terminate (empty - no filter)'),
                 since: Rule.any().default(0).example('now-1h').description('Only entries with t >= this timestamp. Absolute value in ms, or a relative spec like "now-1h"/"now-30m"/"now" (0 - no filter)'),
                 until: Rule.any().default('now').example('now').description('Only entries with t <= this timestamp. Absolute value in ms, or a relative spec like "now-1h"/"now" (default "now")'),
+                raw: Rule.boolean().default(false).example(false).description('true - return every stored row unfolded (n always 1, no compaction), each with its own trace; false (default) - compact consecutive identical values'),
             },
             return: Rule.object().fields({
                 entries: Rule.array().content(Rule.object().fields({
@@ -350,6 +369,7 @@ export default class Journal extends Device {
                     device: Rule.string().example('DeviceID').description('Device id'),
                     port: Rule.string().example('state').description('Output port name (type=port)'),
                     value: Rule.any().description('Value / message'),
+                    trace: Rule.any().description('Event trace (second alert/error argument): codes and dynamic payload. Compacted records carry the trace of their first occurrence; port entries have no trace'),
                 })).description('Journal entries (chronological)'),
                 total: Rule.number().integer().example(100).description('Total stored entries'),
             }).description('Journal read result')
@@ -451,18 +471,21 @@ export default class Journal extends Device {
         })
     }
 
-    async apiServiceLog(data: { service: string; limit?: number; device?: string; type?: string; since?: any; until?: any }, gData: IGuardMessage) {
+    async apiServiceLog(data: { service: string; limit?: number; device?: string; type?: string; types?: string[]; since?: any; until?: any; raw?: boolean }, gData: IGuardMessage) {
         const limit = (data.limit === undefined || data.limit < 1) ? 20 : data.limit
         const since = (data.since === undefined || data.since === null || data.since === '' || data.since === 0) ? 0 : data.since
         const until = (data.until === undefined || data.until === null || data.until === '') ? 'now' : data.until
 
+        // type (single) + types (set) — union; one merged chronological stream
+        const types = [...new Set([...(data.types ?? []).map(String).filter(Boolean), ...(data.type ? [String(data.type)] : [])])]
+
         const total = this.totalRows(data.service)
-        const raw = this.collectRaw(data.service, since, until, data.device || undefined, data.type || undefined)
+        const raw = this.collectRaw(data.service, since, until, data.device || undefined, types)
 
         raw.sort((a, b) => a.ts - b.ts)
-        const entries = this.compress(raw).slice(-limit)
+        const entries = data.raw ? raw.map(r => this.rowToEntry(r)) : this.compress(raw)
 
-        return { entries, total }
+        return { entries: entries.slice(-limit), total }
     }
 
     async apiServiceLogStats(data: { service: string; period?: string; interval?: string; types?: string[]; devices?: string[]; maxBuckets?: number }, gData: IGuardMessage) {

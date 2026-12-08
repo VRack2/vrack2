@@ -113,6 +113,14 @@ class Journal extends vrack2_core_1.Device {
                 dims: ['svc', 'device', 'metric'],
                 cluster: ['svc', 'device', 'metric'],
             }));
+            // Share the store as a container resource (see ai-doc-en/03-device.md
+            // §Container resources, same raw-key convention as vrack2-backup's
+            // 'BackupDB.store'): consumers (e.g. AiVerify's service_verify) create
+            // their own tables on this single Store instance instead of opening the
+            // directory twice. Ownership of flush/closeAll stays here; stopAll stops
+            // devices in reverse start order, so every consumer flushes its own
+            // tables in onStop() before this device closes the store.
+            this.publish('Journal.store', this.DB);
             // The master's own container events join the unified journal under
             // svc = container id (`vrack2`) — same channels Service.bindJournal
             // captures for services (all except render), so `serviceLog` with
@@ -262,6 +270,9 @@ class Journal extends vrack2_core_1.Device {
             return false;
         }
     }
+    rowToEntry(r) {
+        return { t: r.ts, l: r.ts, n: 1, type: r.type, device: r.device, port: r.port === null ? undefined : r.port, value: this.truncValue(r.value), trace: this.truncValue(r.trace) };
+    }
     compress(rows) {
         var _a, _b;
         const mergeWindowMs = (Number(this.options.mergeWindow) || 0) * 1000;
@@ -278,12 +289,12 @@ class Journal extends vrack2_core_1.Device {
                 last.n++;
             }
             else {
-                out.push({ t: r.ts, l: r.ts, n: 1, type: r.type, device: r.device, port: r.port === null ? undefined : r.port, value: this.truncValue(r.value) });
+                out.push(this.rowToEntry(r));
             }
         }
         return out;
     }
-    collectRaw(service, since, until, device, type) {
+    collectRaw(service, since, until, device, types) {
         const raw = [];
         const eventWhere = this.svcWhere(service);
         const portWhere = this.svcWhere(service);
@@ -291,17 +302,18 @@ class Journal extends vrack2_core_1.Device {
             eventWhere.push({ field: 'device', op: 'eq', value: device });
             portWhere.push({ field: 'device', op: 'eq', value: device });
         }
-        if (this.eventTable && type !== 'port') {
-            if (type)
-                eventWhere.push({ field: 'event', op: 'eq', value: type });
-            for (const r of this.eventTable.scan({ start: since, end: until, where: eventWhere, select: ['ts', 'event', 'device', 'data'] })) {
-                raw.push({ ts: Number(r.ts), type: String(r.event), device: String(r.device), port: null, value: r.data });
+        // types — set of entry types (empty = no filter); 'port' selects the portTable,
+        // the rest filter the eventTable by `event in [...]`; both sources merge into one stream
+        const wanted = [...new Set((types !== null && types !== void 0 ? types : []).map(String).filter(Boolean))];
+        const eventTypes = wanted.filter(t => t !== 'port');
+        if (this.eventTable && (wanted.length === 0 || eventTypes.length > 0)) {
+            if (eventTypes.length > 0)
+                eventWhere.push({ field: 'event', op: 'in', value: eventTypes });
+            for (const r of this.eventTable.scan({ start: since, end: until, where: eventWhere, select: ['ts', 'event', 'device', 'data', 'trace'] })) {
+                raw.push({ ts: Number(r.ts), type: String(r.event), device: String(r.device), port: null, value: r.data, trace: r.trace });
             }
         }
-        if (this.portTable && type !== undefined && type !== '' && type !== 'port') {
-            // type is an event type — portTable has no matching rows
-        }
-        else if (this.portTable) {
+        if (this.portTable && (wanted.length === 0 || wanted.includes('port'))) {
             for (const r of this.portTable.scan({ start: since, end: until, where: portWhere, select: ['ts', 'device', 'port', 'data'] })) {
                 raw.push({ ts: Number(r.ts), type: 'port', device: String(r.device), port: (r.port === null || r.port === undefined) ? null : String(r.port), value: r.data });
             }
@@ -321,7 +333,7 @@ class Journal extends vrack2_core_1.Device {
         this.ports.output['register.command'].push({
             command: 'serviceLog',
             short: 'Service journal read',
-            description: 'Read the unified VRack2 journal of a service: device events + outgoing port pushes. Works whether or not the service is running (the journal lives at the platform level). Consecutive identical values are compacted into one record (t/l/n).',
+            description: 'Read the unified VRack2 journal of a service: device events + outgoing port pushes. Works whether or not the service is running (the journal lives at the platform level). Consecutive identical values are compacted into one record (t/l/n); the record keeps the trace of its first occurrence. raw=true returns every stored row unfolded (no compaction, one record per row, own trace). types=[...] filters a set of entry types (with type[] union) — the server returns one merged chronological stream, no per-type client-side merging is needed.',
             level: 3,
             owner: this.type,
             icon: 'log-list',
@@ -330,9 +342,11 @@ class Journal extends vrack2_core_1.Device {
                 service: vrack2_core_1.Rule.string().maxLength(120).required().example('test-service').description('Service id'),
                 limit: vrack2_core_1.Rule.number().integer().min(1).max(100000).default(20).description('Max entries to return (latest)'),
                 device: vrack2_core_1.Rule.string().maxLength(120).default('').example('').description('Filter by device id (empty - no filter)'),
-                type: vrack2_core_1.Rule.string().maxLength(20).default('').example('port').description('Filter by entry type: port|notify|alert|event|terminal|error|terminate (empty - no filter)'),
+                type: vrack2_core_1.Rule.string().maxLength(20).default('').example('port').description('Filter by one entry type: port|notify|alert|event|terminal|error|terminate (empty - no filter; see also types[] for a set)'),
+                types: vrack2_core_1.Rule.array().content(vrack2_core_1.Rule.string().maxLength(20)).default([]).example(['port', 'error']).description('Filter by a set of entry types (union with type; one merged chronological stream): port|notify|alert|event|terminal|error|terminate (empty - no filter)'),
                 since: vrack2_core_1.Rule.any().default(0).example('now-1h').description('Only entries with t >= this timestamp. Absolute value in ms, or a relative spec like "now-1h"/"now-30m"/"now" (0 - no filter)'),
                 until: vrack2_core_1.Rule.any().default('now').example('now').description('Only entries with t <= this timestamp. Absolute value in ms, or a relative spec like "now-1h"/"now" (default "now")'),
+                raw: vrack2_core_1.Rule.boolean().default(false).example(false).description('true - return every stored row unfolded (n always 1, no compaction), each with its own trace; false (default) - compact consecutive identical values'),
             },
             return: vrack2_core_1.Rule.object().fields({
                 entries: vrack2_core_1.Rule.array().content(vrack2_core_1.Rule.object().fields({
@@ -343,6 +357,7 @@ class Journal extends vrack2_core_1.Device {
                     device: vrack2_core_1.Rule.string().example('DeviceID').description('Device id'),
                     port: vrack2_core_1.Rule.string().example('state').description('Output port name (type=port)'),
                     value: vrack2_core_1.Rule.any().description('Value / message'),
+                    trace: vrack2_core_1.Rule.any().description('Event trace (second alert/error argument): codes and dynamic payload. Compacted records carry the trace of their first occurrence; port entries have no trace'),
                 })).description('Journal entries (chronological)'),
                 total: vrack2_core_1.Rule.number().integer().example(100).description('Total stored entries'),
             }).description('Journal read result')
@@ -439,14 +454,17 @@ class Journal extends vrack2_core_1.Device {
     }
     apiServiceLog(data, gData) {
         return __awaiter(this, void 0, void 0, function* () {
+            var _a;
             const limit = (data.limit === undefined || data.limit < 1) ? 20 : data.limit;
             const since = (data.since === undefined || data.since === null || data.since === '' || data.since === 0) ? 0 : data.since;
             const until = (data.until === undefined || data.until === null || data.until === '') ? 'now' : data.until;
+            // type (single) + types (set) — union; one merged chronological stream
+            const types = [...new Set([...((_a = data.types) !== null && _a !== void 0 ? _a : []).map(String).filter(Boolean), ...(data.type ? [String(data.type)] : [])])];
             const total = this.totalRows(data.service);
-            const raw = this.collectRaw(data.service, since, until, data.device || undefined, data.type || undefined);
+            const raw = this.collectRaw(data.service, since, until, data.device || undefined, types);
             raw.sort((a, b) => a.ts - b.ts);
-            const entries = this.compress(raw).slice(-limit);
-            return { entries, total };
+            const entries = data.raw ? raw.map(r => this.rowToEntry(r)) : this.compress(raw);
+            return { entries: entries.slice(-limit), total };
         });
     }
     apiServiceLogStats(data, gData) {
