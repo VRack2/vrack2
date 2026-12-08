@@ -87,7 +87,7 @@ VRack2 поддерживает цепочки вложенных ошибок �
   ],
   "vAddErrors": [
     {
-      "stack": "Error: Ошибка во время onStart устройства\n    at MyDevice.onStart (/home/tar/vrack2/devices/my-vendor/MyDevice.js:14:11)\n ... далее весь стектрейс",
+      "stack": "Error: Ошибка во время onStart устройства\n    at MyDevice.onStart (/opt/vrack2/devices/my-vendor/MyDevice.js:14:11)\n ... далее весь стектрейс",
       "message": "Ошибка во время onStart устройства"
     }
   ],

@@ -5,7 +5,7 @@
 
 ## Требования
 
-* nodejs версии 20 и выше (нужен глобальный `WebSocket` — на нём работает референс-клиент `docs/vrack2-client.mjs`). Желательно использовать nodejs новой версии. Проверить можно командой `node --version`.
+* nodejs версии 22 и выше (нужен глобальный `WebSocket` — на нём работает референс-клиент `docs/vrack2-client.mjs`; в Node 20 и 21 он доступен только за флагом). Желательно использовать nodejs новой версии. Проверить можно командой `node --version`.
 * npm для установки зависимостей
   
 ## Установка
@@ -18,7 +18,7 @@
 cd /opt/
 ```
 
-Клонируем репозиторий VRack-Service для запуска сервисов на основе VRack2-Core, в том числе и сам VRack2
+Клонируем репозиторий VRack2-Service для запуска сервисов на основе VRack2-Core, в том числе и сам VRack2
 ```bash
 git clone https://github.com/VRack2/vrack2-service.git
 cd ./vrack2-service

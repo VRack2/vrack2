@@ -10,9 +10,9 @@
 
 ## MusicPlayer
 
-Что бы создать новое устройство - нам необходимо создать директорию вендора (новый набор устройств). Все директории вендоров распологаются в директории `devices`. После установки, там у вас должна быть директория `vrack2`.
+Чтобы создать новое устройство - нам необходимо создать директорию вендора (новый набор устройств). Все директории вендоров располагаются в директории `devices`. После установки, там у вас должна быть директория `vrack2`.
 
-Создайте в директории `devices` папку с имененм `my-music-player`.
+Создайте в директории `devices` папку с именем `my-music-player`.
 
 В директории вендора создайте файл `MusicPlayer.js` с содержимым: 
 
@@ -43,7 +43,7 @@ module.exports = MusicPlayer;
     ...
 ```
 
-Теперь разберемся с самим устройством. **Выделим только важные части**, после чего просто **возмем готовый код устройства**. 
+Теперь разберемся с самим устройством. **Выделим только важные части**, после чего просто **возмём готовый код устройства**. 
 
 ### Параметры при запуске
 
@@ -60,7 +60,7 @@ checkOptions() {
 
 Значения по умолчанию через `.default()` попадут в this.options автоматически. Не нужно проверять if (this.options.volume === undefined) — оно уже будет заполнено.
 
-### Экшены (ограны управления)
+### Экшены (органы управления)
 
 Плеер бесполезен, если в нем нельзя тыкать кнопки. Экшены — это API устройства. Описываем их в методе actions():
 
@@ -71,12 +71,12 @@ checkOptions() {
             'pause': Action.global().description('Кнопка паузы'),
             'stop': Action.global().description('Кнопка стоп'),
             'next': Action.global().description('Кнопка переключения следующего трека'),
-            'prev': Action.global().description('Кнопка переключения предидущего трека'),
+            'prev': Action.global().description('Кнопка переключения предыдущего трека'),
             'seek': Action.global().description('Перемотка')
             .requirements({
                 position: Rule.number().min(0).required().description('Позиция в секундах')
             }),
-            'setVolume': Action.global().description('Установка громкости') 
+            'set.volume': Action.global().description('Установка громкости') 
             .requirements({
                 volume: Rule.number().min(0).max(100).required().description('Громкость 0-100')
             })
@@ -153,7 +153,7 @@ class MusicPlayer extends Device {
       'pause': Action.global().description('Кнопка паузы'),
       'stop': Action.global().description('Кнопка стоп'),
       'next': Action.global().description('Кнопка переключения следующего трека'),
-      'prev': Action.global().description('Кнопка переключения предидущего трека'),
+      'prev': Action.global().description('Кнопка переключения предыдущего трека'),
       'seek': Action.global().description('Перемотка')
         .requirements({
           position: Rule.number().min(0).required().description('Позиция в секундах')
