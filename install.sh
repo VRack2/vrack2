@@ -1,6 +1,6 @@
 #!/bin/sh
 # VRack2 installer — clone + dependencies + directories.
-#   curl -fsSL https://raw.githubusercontent.com/VRack2/vrack2/main/install.sh -o install.sh && sh install.sh
+#   curl -fsSL https://github.com/VRack2/vrack2/releases/latest/download/install.sh -o install.sh && sh install.sh
 set -u
 
 SERVICE_REPO="https://github.com/VRack2/vrack2-service.git"
