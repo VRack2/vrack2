@@ -64,7 +64,7 @@ case "$OS" in
     Linux)   OS_NAME="Linux" ;;
     Darwin)  OS_NAME="macOS" ;;
     MINGW*|MSYS*|CYGWIN*)
-             die "Windows: this script targets Linux/macOS. Install Node.js 22+ and follow the manual steps: https://github.com/VRack2/vrack2/blob/main/docs/Install.md" ;;
+             die "Windows is not supported yet — VRack2 is currently available for Linux and macOS" ;;
     *)       OS_NAME="$OS"
              warn "'$OS' is untested — continuing anyway; VRack2 is validated on Linux and macOS" ;;
 esac
