@@ -199,6 +199,7 @@ say "Installing into: $DIR"
 checkout_ref() {
     [ -n "$REF" ] || return 0
     git -C "$1" checkout --quiet "$REF" 2>/dev/null \
+        || git -C "$1" checkout --quiet "v$REF" 2>/dev/null \
         || die "$1: the repository has no '$REF' (check the tag/branch)"
 }
 
