@@ -31,6 +31,7 @@ npm install --omit=dev
 ```
 
 Создаем необходимые директории
+
 ```bash
 mkdir -p ./devices ./storage ./structure ./services
 ```
@@ -41,6 +42,7 @@ mkdir -p ./devices ./storage ./structure ./services
 cd ./devices
 git clone https://github.com/VRack2/vrack2.git
 ```
+
 Теперь надо установить зависимости для сервиса VRack2 (`ws` — WebSocket-сервер; персистентный журнал `vrack2-journal-db` приходит как зависимость `vrack2-core`):
 
 ```bash
@@ -90,8 +92,3 @@ systemctl start vrack2
 ```bash
 systemctl status vrack2
 ```
-
-**Теперь стоит переходить к написанию своего [первого сервиса](./FirstService.md)**
-
-- [Еще примеры учебных сервисов](https://github.com/VRack2/vrack2-example)
-- [README VRack2](../README.md)
