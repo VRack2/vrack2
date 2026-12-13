@@ -131,6 +131,7 @@ npm run start        # WebSocket API на ws://127.0.0.1:4044
 | --- | --- |
 | [vrack2-basic](https://github.com/VRack2/vrack2-basic) | Базовые вспомогательные устройства: Interval, Delay, Aggregate, Mixer, Buffer и другие |
 | [vrack2-system](https://github.com/VRack2/vrack2-system) | Системные функции VRack2: перехват событий сервиса, адаптаторы событий в текст и файл, отправка сообщений в Telegram |
+| [vrack2-mcp](https://github.com/VRack2/vrack2-mcp) | MCP-сервер внутри платформы. Весь command API как инструменты для ИИ-агентов |
 
 ## Лицензия
 
