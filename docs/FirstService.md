@@ -344,7 +344,7 @@ VRack2 для хранение метрик использует **унифиц�
 
 `Metric.one()` объявляет одиночную метрику — только её метаданные (описание, дополнительную информацию). Хранение и слои retention определяет не устройство, а хранилище: в VRack2 их единообразно задаёт журнал параметром `metricRetention` устройства `Journal`.
 
-Подробнее о журнале платформы — [ServiceFile.md](./ServiceFile.md); о standalone-хранилище — документация [VRackDB](https://github.com/ponikrf/VRackDB/wiki/RU%E2%80%90DOC%E2%80%90V3.0).
+Подробнее о журнале платформы — [ServiceFile.md](./ServiceFile.md); о standalone-хранилище — [vrack2-journal-db](https://github.com/ponikrf/vrack2-journal-db).
 
 
 ### Дописываем `CpuInfo.js`

@@ -375,7 +375,7 @@ module.exports = MyDevice;
 
 Для регистрации метрики необходимо переопределить метод `metrics()`.
 
-Каждый вызов `this.metric()` эмитирует событие контейнера `device.metric`. В VRack2 метрики форвардятся на мастер и хранятся в **унифицированном журнале мастера** — устройство `vrack2.Journal` (`journals/vrack2`, таблица `service_metric`, [vrack2-journal-db](https://github.com/ponikrf/vrack2-journal-db)); чтение — команда `serviceDeviceMetric` (`service` — id контейнера: `<svc>`, `worker::<svc>` — процесс сервиса, `vrack2` — мастер). В standalone-сервисах (запущенных без платформы) метрики **по умолчанию не хранятся** — если хранение нужно, boot-класс хранилища добавляется явно в `bootstrap` сервис-файла: `JournalDbMetrics` ([vrack2-journal-db](https://github.com/ponikrf/vrack2-journal-db)) или `VrackDbMetrics` ([VRackDB](https://github.com/ponikrf/VRackDB)).
+Каждый вызов `this.metric()` эмитирует событие контейнера `device.metric`. В VRack2 метрики форвардятся на мастер и хранятся в **унифицированном журнале мастера** — устройство `vrack2.Journal` (`journals/vrack2`, таблица `service_metric`, [vrack2-journal-db](https://github.com/ponikrf/vrack2-journal-db)); чтение — команда `serviceDeviceMetric` (`service` — id контейнера: `<svc>`, `worker::<svc>` — процесс сервиса, `vrack2` — мастер). В standalone-сервисах (запущенных без платформы) метрики **по умолчанию не хранятся** — если хранение нужно, boot-класс хранилища добавляется явно в `bootstrap` сервис-файла: `JournalDbMetrics` ([vrack2-journal-db](https://github.com/ponikrf/vrack2-journal-db)); `VrackDbMetrics` — устаревший движок с хранением в памяти, оставлен для обратной совместимости.
 
 Пример регистрации метрики: 
 
@@ -425,7 +425,7 @@ module.exports = MyDevice;
 
 ![metric-test](./assets/devices/metric-test.png)
 
-Подробнее о журнале платформы — [ServiceFile.md](./ServiceFile.md) (раздел мета-настроек `journalEvents`/`journalMetrics`/`journalPorts`); о standalone-хранилище — [официальный гайд VRackDB](https://github.com/ponikrf/VRackDB/wiki/RU%E2%80%90DOC%E2%80%90V3.0)
+Подробнее о журнале платформы — [ServiceFile.md](./ServiceFile.md) (раздел мета-настроек `journalEvents`/`journalMetrics`/`journalPorts`); о standalone-хранилище — [vrack2-journal-db](https://github.com/ponikrf/vrack2-journal-db)
 
 
 ## Обновляемые данные
