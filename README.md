@@ -125,8 +125,6 @@ npm run start        # WebSocket API на ws://127.0.0.1:4044
 
 ## Наборы устройств
 
-<p align="center"><img src="./docs/assets/multirack.png" alt="Наборы устройств" width="760"></p>
-
 | Набор | Для чего |
 | --- | --- |
 | [vrack2-test](https://github.com/VRack2/vrack2-test) | Набор для организации бинарных тестов устройств VRack2. Обязателен к установке при работе с ИИ |
@@ -136,6 +134,8 @@ npm run start        # WebSocket API на ws://127.0.0.1:4044
 | [vrack2-net](https://github.com/VRack2/vrack2-net) | Сетевые сервисы: TCP, HTTP, WebSocket. Преобразователи Ethernet ↔ Serial/RS485/CAN |
 | [vrack2-modbus](https://github.com/VRack2/vrack2-modbus) | Общий набор устройств Modbus: UniversalDI, UniversalDO, виртуальное ведомое и классы для своих устройств |
 | [vrack2-modbus-rtu](https://github.com/VRack2/vrack2-modbus-rtu) | Реальные Modbus RTU приборы: CWT, Ebyte, Waveshare, GTTH01, WN90LP, SNYUXN01H |
+
+<p align="center"><img src="./docs/assets/multirack.png" alt="Наборы устройств" width="760"></p>
 
 ## Лицензия
 
